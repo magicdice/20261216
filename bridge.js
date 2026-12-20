@@ -34,7 +34,7 @@ const H5PBridge = (() => {
 
   // 這些題型是「容器」：它們自己發出的 answered/completed 不算一題
   const CONTAINERS = ["H5P.CoursePresentation", "H5P.InteractiveBook", "H5P.InteractiveVideo", "H5P.QuestionSet",
-    "H5P.BranchingScenario", "H5P.Column", "H5P.SingleChoiceSet"];
+    "H5P.BranchingScenario", "H5P.Column", "H5P.SingleChoiceSet", "H5P.GameMap"];
   const libOf = st => {
     const c = st.context && st.context.contextActivities && st.context.contextActivities.category;
     const id = c && c[0] && c[0].id || "";
@@ -51,7 +51,7 @@ const H5PBridge = (() => {
   function attach(innerH5P, instance, library, title = "") {
     H5P = innerH5P; inst = instance; lib = library;
     kind = { "H5P.CoursePresentation": "cp", "H5P.InteractiveBook": "ib", "H5P.InteractiveVideo": "iv",
-             "H5P.BranchingScenario": "bs", "H5P.QuestionSet": "qs" }[lib] || "other";
+             "H5P.BranchingScenario": "bs", "H5P.QuestionSet": "qs", "H5P.GameMap": "gm" }[lib] || "other";
     const p = inst.params || inst.options || {};
 
     /* ① 各題型的「頁」是什麼 */
@@ -96,6 +96,17 @@ const H5PBridge = (() => {
         const i = qs.findIndex(el => el.offsetParent !== null);
         if (i >= 0) setPage(i);
       }, 200);
+    } else if (kind === "gm") {
+      const elements = p.gamemapSteps && p.gamemapSteps.gamemap && p.gamemapSteps.gamemap.elements || [];
+      pages = elements.map((element, i) =>
+        strip(typeof element.label === "string" ? element.label : pick(element.label)) || `節點 ${i + 1}`);
+      const syncGameMapPage = () => {
+        const current = inst.main && inst.main.currentStageIndex;
+        // Game Map 的 currentStageIndex 在開啟節點後從 1 開始。
+        if (pages.length && Number.isInteger(current)) setPage(Math.max(0, current - 1));
+      };
+      syncGameMapPage();
+      setInterval(syncGameMapPage, 200);
     }
 
     /* ② 作答：所有題型都用 xAPI */
@@ -141,6 +152,13 @@ const H5PBridge = (() => {
       const dot = inst._bridgeDoc && inst._bridgeDoc.querySelectorAll(".progress-dot")[i];
       if (dot) dot.click(); else inst.moveQuestion(i - Math.max(pageIndex, 0));
     }
+    else if (kind === "gm") {
+      const element = inst.params.gamemapSteps && inst.params.gamemapSteps.gamemap &&
+        inst.params.gamemapSteps.gamemap.elements[i];
+      const stage = element && inst.main && inst.main.stages && inst.main.stages.getStage(element.id);
+      if (stage && stage.dom && !stage.dom.disabled) stage.dom.click();
+      else console.warn("這個 Game Map 節點目前無法選擇（可能尚未解鎖）：", pages[i] || i);
+    }
     else console.warn("這個題型沒有『頁』可以跳：", lib);
   }
   function reset() {
@@ -148,7 +166,12 @@ const H5PBridge = (() => {
     records.length = 0; latest.clear();
     if (kind === "bs") inst.trigger("restarted");
     else if (inst.resetTask) inst.resetTask();
-    emit("page", { index: Math.max(pageIndex, 0), total: pages.length, label: pages[pageIndex] || "" });
+    if (kind === "gm") {
+      pageIndex = -1;
+      setPage(0);
+    } else {
+      emit("page", { index: Math.max(pageIndex, 0), total: pages.length, label: pages[pageIndex] || "" });
+    }
   }
   const showSolutions = () => inst && inst.showSolutions && inst.showSolutions();
   function score() {

@@ -9,7 +9,7 @@
      - 下方兩個按鈕：重新作答、顯示答案
    學習2～4 請 AI 依你的題型改寫這個檔案
    ========================================================= */
-const KIND_NAME = { cp: "互動簡報", ib: "互動書", iv: "互動影片", bs: "分支情境", qs: "題組", other: "其他題型" };
+const KIND_NAME = { cp: "互動簡報", ib: "互動書", iv: "互動影片", bs: "分支情境", qs: "題組", gm: "遊戲地圖", other: "其他題型" };
 let info = { kind: "", library: "等待 H5P 載入…", title: "", pages: [] };
 let page = { index: -1, total: 0, label: "" };
 let time = null;
@@ -103,15 +103,24 @@ function drawScore() {
 }
 
 function drawButtons() {
+  const gap = min(12, width * 0.04);
+  const margin = min(14, width * 0.05);
+  const buttonWidth = min(140, (width - margin * 2 - gap) / 2);
+  const buttonHeight = 36;
+  const startX = (width - buttonWidth * 2 - gap) / 2;
+  const fontSize = min(14, buttonWidth / 4.4);
   buttons = [
     { label: "重新作答", fn: () => { H5PBridge.reset(); balls = []; for (const k in pageResult) delete pageResult[k]; } },
     { label: "顯示答案", fn: () => H5PBridge.showSolutions() }
   ];
   buttons.forEach((b, i) => {
-    b.x = 14 + i * 110; b.y = height - 50; b.w = 100; b.h = 36;
+    b.x = startX + i * (buttonWidth + gap);
+    b.y = height - buttonHeight - 14;
+    b.w = buttonWidth;
+    b.h = buttonHeight;
     const hover = mouseX > b.x && mouseX < b.x + b.w && mouseY > b.y && mouseY < b.y + b.h;
     noStroke(); fill(hover ? color(45, 85, 125) : color(31, 59, 87)); rect(b.x, b.y, b.w, b.h, 8);
-    fill(255); textSize(14); textAlign(CENTER, CENTER); text(b.label, b.x + b.w / 2, b.y + b.h / 2);
+    fill(255); textSize(fontSize); textAlign(CENTER, CENTER); text(b.label, b.x + b.w / 2, b.y + b.h / 2);
   });
 }
 
